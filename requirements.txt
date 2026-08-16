@@ -71,7 +71,7 @@ sentry-sdk>=1.39.2
 
 # Utilities
 python-dotenv>=1.0.0
-python-multipart>=0.0.6
+python-multipart>=0.0.32
 httpx>=0.26.0
 tenacity>=8.2.3
 cachetools>=5.3.2
