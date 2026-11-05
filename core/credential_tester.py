@@ -76,7 +76,7 @@ class CredentialTester:
                     progress_callback('mega_validation', checked, total, 
                                     f"Validated {checked}/{total_check} - {stats['hits']} hits")
             
-            mega_check_results = self.mega_auth.check_accounts(accounts, mega_progress)
+            mega_check_results = await self.mega_auth.check_accounts(accounts, mega_progress)
             
             # Index by email for easy lookup
             for result in mega_check_results:
@@ -194,7 +194,7 @@ class CredentialTester:
             score += 20
             
             # Pro account with data = higher value target
-            if mega_result.account_type == 'PRO':
+            if mega_result.is_pro:
                 score += 10
             
             if mega_result.file_count > 100:

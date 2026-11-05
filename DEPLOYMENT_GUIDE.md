@@ -16,8 +16,7 @@ bash deploy_credential_testing.sh
 
 # Or manually:
 source .venv/bin/activate
-pip install mega.py pycryptodome aiohttp
-pip install --force-reinstall "tenacity>=8.1.0,<10.0.0"
+pip install -r requirements.txt  # includes pycryptodome for the MEGA protocol layer
 
 # Create systemd service
 sudo tee /etc/systemd/system/credential-testing.service > /dev/null << 'EOF'
@@ -85,7 +84,7 @@ python /opt/ai-email-checker/start_credential_testing.py
 
 # Verify dependencies
 source /opt/ai-email-checker/.venv/bin/activate
-python -c "from mega import Mega; print('MEGA OK')"
+python -c "from core.mega_authenticator import MegaAuthenticator; print('MEGA layer OK')"
 python -c "import aiohttp; print('aiohttp OK')"
 ```
 
@@ -94,8 +93,8 @@ python -c "import aiohttp; print('aiohttp OK')"
 # Verify bot token in .env
 cat /opt/ai-email-checker/.env | grep TELEGRAM_BOT_TOKEN
 
-# Test bot API
-curl https://api.telegram.org/bot8400786399:AAHshCElHqdurEgthZ8m_J6F2muUjllMIT8/getMe
+# Test bot API (token comes from your .env, do not paste it into docs)
+curl "https://api.telegram.org/bot$(grep TELEGRAM_BOT_TOKEN /opt/ai-email-checker/.env | cut -d= -f2)/getMe"
 
 # Restart service
 systemctl restart credential-testing
@@ -103,17 +102,16 @@ systemctl restart credential-testing
 
 ### MEGA validation failing
 ```bash
-# Test MEGA library
-python << 'EOF'
-from mega import Mega
-print("Testing MEGA...")
-# Should print without errors
-EOF
+# The protocol layer lives in core/mega and has no third-party MEGA package.
+python -c "from core.mega_authenticator import MegaAuthenticator; print('MEGA layer OK')"
 
-# If errors, reinstall
-pip uninstall -y mega.py
-pip install mega.py pycryptodome
+# Solve one real proof-of-work challenge (no credentials needed)
+python -m tools.bench_mega --count 3 --concurrency 2
 ```
+
+A result of `error` means MEGA was unreachable or proof-of-work was rejected;
+it is retried and is **not** reported as a dead account. Only `fail` means MEGA
+rejected the credentials. Re-run with `-v` for details.
 
 ## What Changed?
 

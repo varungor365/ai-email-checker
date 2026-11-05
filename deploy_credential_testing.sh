@@ -20,27 +20,13 @@ git pull
 echo -e "${BLUE}📦 Installing Python dependencies...${NC}"
 source .venv/bin/activate
 
-# Install dependencies in correct order to avoid conflicts
-echo -e "${YELLOW}Installing mega.py dependencies...${NC}"
+# Protocol deps come from requirements.txt: aiohttp + pycryptodome.
+# The MEGA client is implemented in-repo (core/mega), so there is no
+# third-party mega.py package to install or pin.
+pip install -r requirements.txt
 
-# First, install pycryptodome (needed by mega.py)
-pip install pycryptodome
-
-# Install pathlib separately
-pip install pathlib
-
-# Install mega.py with --no-deps to avoid tenacity conflict
-pip install --no-deps mega.py
-
-# Now install requests (mega.py dependency)
-pip install requests
-
-# Finally, install correct tenacity version (for langchain)
-# mega.py will work fine with newer tenacity despite its requirements
+# langchain pins an older tenacity; keep it constrained
 pip install --force-reinstall "tenacity>=8.1.0,<10.0.0"
-
-# Install aiohttp for breach detection
-pip install aiohttp
 
 echo -e "${GREEN}✅ Dependencies installed${NC}"
 

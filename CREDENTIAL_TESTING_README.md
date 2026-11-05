@@ -43,7 +43,6 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
 # Install dependencies
 pip install -r requirements.txt
-pip install mega.py pycryptodome  # MEGA validator
 ```
 
 ### 2. Configuration
@@ -258,7 +257,7 @@ curl https://api.telegram.org/bot<YOUR_TOKEN>/getMe
 
 - **Rate limited:** MEGA blocks after too many requests. Wait 1 hour.
 - **Invalid credentials:** Expected - most combos will fail
-- **mega.py error:** Reinstall with `pip install --force-reinstall mega.py`
+- **MEGA `error` results:** transport or proof-of-work failure; these are retried and are not counted as dead accounts. Run with `-v` for details.
 
 ### Breach detection slow
 
@@ -313,7 +312,7 @@ git pull
 
 # Install dependencies
 source .venv/bin/activate
-pip install mega.py pycryptodome aiohttp
+pip install -r requirements.txt
 
 # Update .env with new bot token
 nano .env
