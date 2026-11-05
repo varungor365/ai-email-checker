@@ -93,7 +93,7 @@
 
 **Admin Controls:**
 - User: Hanker (ID: 796354588)
-- Token: 8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+- Token: REPLACE_WITH_BOT_TOKEN
 - Full system control
 - Worker scaling
 - Service restart
@@ -186,7 +186,7 @@ EMAILREP_KEY=your_emailrep_key
 INTELX_KEY=your_intelx_key
 
 # Telegram Bot (Already Configured)
-TELEGRAM_BOT_TOKEN=8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+TELEGRAM_BOT_TOKEN=REPLACE_WITH_BOT_TOKEN
 TELEGRAM_ADMIN_IDS=796354588
 
 # Ollama (Local AI)
@@ -610,7 +610,7 @@ That's it! Your autonomous AI-powered email checker is live! 🚀
 - Droplet: 143.110.254.40
 - Bot: @hackingmasterr
 - Admin: Hanker (796354588)
-- Token: 8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+- Token: REPLACE_WITH_BOT_TOKEN
 
 **Commands:**
 - Email scan: `/scan email@example.com`

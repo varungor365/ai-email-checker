@@ -37,7 +37,7 @@ async def main():
     
     # Configuration
     config = {
-        'telegram_bot_token': os.getenv('TELEGRAM_BOT_TOKEN', '8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M'),
+        'telegram_bot_token': os.getenv('TELEGRAM_BOT_TOKEN', ''),
         'telegram_admin_ids': [int(id.strip()) for id in os.getenv('TELEGRAM_ADMIN_IDS', '796354588').split(',')],
         'ollama_host': os.getenv('OLLAMA_HOST', 'http://localhost:11434'),
         'ollama_model': os.getenv('OLLAMA_MODEL', 'mistral'),

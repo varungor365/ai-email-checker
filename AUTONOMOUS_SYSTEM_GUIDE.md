@@ -178,7 +178,7 @@ get_improvement_trend()  # Calculate improvement trend
 ### Environment Variables (.env)
 ```bash
 # Telegram Bot
-TELEGRAM_BOT_TOKEN=8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+TELEGRAM_BOT_TOKEN=REPLACE_WITH_BOT_TOKEN
 TELEGRAM_ADMIN_IDS=796354588
 
 # Ollama (Local AI)
@@ -216,7 +216,7 @@ import asyncio
 from core.autonomous_system import AutonomousSystem
 
 config = {
-    'telegram_bot_token': '8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M',
+    'telegram_bot_token': 'REPLACE_WITH_BOT_TOKEN',
     'telegram_admin_ids': [796354588],
     'ollama_host': 'http://localhost:11434',
     'ollama_model': 'mistral',

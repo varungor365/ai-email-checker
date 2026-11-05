@@ -101,7 +101,7 @@ echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━�
 # Create .env file on droplet
 run_remote "cat > ${APP_DIR}/.env << 'ENVEOF'
 # Telegram Bot Configuration
-TELEGRAM_BOT_TOKEN=8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+TELEGRAM_BOT_TOKEN=REPLACE_WITH_BOT_TOKEN
 TELEGRAM_ADMIN_IDS=796354588
 
 # Ollama AI Configuration
