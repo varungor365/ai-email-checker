@@ -19,16 +19,42 @@ _SEPARATORS = ":;|\t"
 
 _EMAIL_RE = re.compile(r"^[^@\s]{1,128}@[^@\s.]{1,64}(\.[^@\s.]{1,64})+$")
 
-# Email preceded by start-of-line or a separator, so ``site.com:user@host:pw``
-# still finds the address rather than choking on the URL prefix.
+# Deliberately looser than ``_EMAIL_RE``: dumps insert spaces inside addresses
+# and repeat ``@``/``.``, so the search captures a raw candidate (bounded, and
+# stopping at the next separator) and :func:`normalize_email` repairs it. If
+# the repaired form does not validate, the row is still rejected.
 _EMAIL_SEARCH = re.compile(
-    r"(?:^|[" + _SEPARATORS + r"])([^@\s" + _SEPARATORS + r"]{1,128}@"
-    r"[^@\s." + _SEPARATORS + r"]{1,64}(?:\.[^@\s." + _SEPARATORS + r"]{1,64})+)"
+    r"(?:^|[" + _SEPARATORS + r"])([^@:;|\t]{1,160}@[^:;|\t]{1,200})"
 )
+
+_DOT_RUN = re.compile(r"\.{2,}")
 
 
 def is_valid_email(value: str) -> bool:
     return bool(_EMAIL_RE.match(value))
+
+
+def normalize_email(value: str) -> str:
+    """Repair the mangling that dump scrapers introduce into addresses.
+
+    Emails cannot contain whitespace, so every space (including the Unicode
+    ones these lists are full of) is removed. A repeated ``@`` is collapsed to
+    its first local part and last domain, and dotted runs around the domain are
+    tidied, so ``1024_clj\\u20061996@haijiao.com`` and ``a@qq@haijiao.com``
+    both become testable instead of being dropped.
+    """
+    email = "".join(value.split())
+    if email.count("@") > 1:
+        local, _, rest = email.partition("@")
+        email = f"{local}@{rest.rsplit('@', 1)[-1]}"
+
+    local, sep, domain = email.partition("@")
+    if not sep or not local:
+        return email
+    domain = _DOT_RUN.sub(".", domain).strip(".")
+    if not domain:
+        return email
+    return f"{local}@{domain}"
 
 
 def parse_line(line: str) -> tuple[str, str] | None:
@@ -45,13 +71,17 @@ def parse_line(line: str) -> tuple[str, str] | None:
     if not match:
         return None
 
+    email = normalize_email(match.group(1)).lower()
+    if not is_valid_email(email):
+        return None
+
     rest = line[match.end():]
     if not rest or rest[0] not in _SEPARATORS:
         return None
     password = rest[1:].strip()
     if not password:
         return None
-    return match.group(1).lower(), password
+    return email, password
 
 
 def iter_combos(lines: Iterable[str]) -> Iterator[tuple[str, str]]:

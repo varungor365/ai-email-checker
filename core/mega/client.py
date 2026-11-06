@@ -40,6 +40,13 @@ BAD_CREDENTIALS = {ENOENT, EACCESS}
 
 _MAX_POW_ROUNDS = 4
 
+#: Consecutive transport failures before a proxy is taken out of rotation.
+PROXY_FAILURE_LIMIT = 3
+
+
+class MegaTransportError(RuntimeError):
+    """Non-retryable HTTP problem (a 4xx other than the PoW gate)."""
+
 
 class MegaClient:
     """Shared HTTP client with PoW handling and bounded concurrency."""
@@ -65,6 +72,9 @@ class MegaClient:
         self._seq = random.randint(1, 1 << 30)
         self.pow_solves = 0
         self.requests_made = 0
+        # proxy -> consecutive failures; dead ones are skipped until reset.
+        self._proxy_failures: dict[str, int] = {}
+
 
     # -- lifecycle ---------------------------------------------------------
     async def __aenter__(self) -> "MegaClient":
@@ -102,7 +112,21 @@ class MegaClient:
     def _pick_proxy(self) -> Optional[str]:
         if not self.proxies:
             return None
-        return random.choice(self.proxies)
+        healthy = [p for p in self.proxies if self._proxy_failures.get(p, 0) < PROXY_FAILURE_LIMIT]
+        if not healthy:
+            # Every proxy is dead: reset the counters and try again rather than
+            # silently falling back to a direct connection.
+            self._proxy_failures.clear()
+            healthy = self.proxies
+        return random.choice(healthy)
+
+    def _note_proxy(self, proxy: Optional[str], ok: bool) -> None:
+        if proxy is None:
+            return
+        if ok:
+            self._proxy_failures.pop(proxy, None)
+        else:
+            self._proxy_failures[proxy] = self._proxy_failures.get(proxy, 0) + 1
 
     async def _send(self, commands: list[dict], sid: Optional[str], rid: int, pow_header: Optional[str]) -> tuple[int, Any]:
         """One HTTP attempt. Returns ``(status, payload)``; 402 payload is the header."""
@@ -111,23 +135,36 @@ class MegaClient:
         if sid:
             params["sid"] = sid
         headers = {"X-Hashcash": pow_header} if pow_header else None
+        proxy = self._pick_proxy()
 
-        async with self._session.post(
-            API_URL,
-            params=params,
-            json=commands,
-            headers=headers,
-            proxy=self._pick_proxy(),
-        ) as resp:
-            self.requests_made += 1
-            if resp.status == 402:
-                return 402, resp.headers.get("X-Hashcash")
-            if resp.status != 200:
-                text = await resp.text()
-                raise aiohttp.ClientResponseError(
-                    resp.request_info, resp.history, status=resp.status, message=text[:200]
-                )
-            return 200, await resp.json(content_type=None)
+        try:
+            async with self._session.post(
+                API_URL,
+                params=params,
+                json=commands,
+                headers=headers,
+                proxy=proxy,
+            ) as resp:
+                self.requests_made += 1
+                if resp.status == 402:
+                    self._note_proxy(proxy, True)
+                    return 402, resp.headers.get("X-Hashcash")
+                if resp.status != 200:
+                    text = await resp.text()
+                    self._note_proxy(proxy, resp.status == 429 or resp.status >= 500)
+                    # 429 and 5xx are worth retrying; a 4xx will not get better.
+                    if resp.status == 429 or resp.status >= 500:
+                        raise aiohttp.ClientResponseError(
+                            resp.request_info, resp.history, status=resp.status, message=text[:200]
+                        )
+                    raise MegaTransportError(f"HTTP {resp.status}: {text[:200]}")
+                body = await resp.json(content_type=None)
+                self._note_proxy(proxy, True)
+                return 200, body
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            self._note_proxy(proxy, False)
+            raise
+
 
     async def call(self, commands: list[dict], sid: Optional[str] = None) -> Any:
         """Execute one API command batch, solving PoW and retrying as needed."""

