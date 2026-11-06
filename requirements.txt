@@ -10,9 +10,11 @@ pydantic-settings>=2.1.0
 # Async & Task Queue
 celery>=5.3.6
 redis>=5.0.1
-asyncio>=3.4.3
 aiohttp>=3.9.1
 aiofiles>=23.2.1
+
+# MEGA integration (protocol implemented in core/mega, no abandoned mega.py)
+pycryptodome>=3.20.0
 
 # Database
 sqlalchemy>=2.0.25

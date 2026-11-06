@@ -82,7 +82,7 @@ ssh root@143.110.254.40
 
 cat > /opt/ai-email-checker/.env << 'EOF'
 # Telegram Bot
-TELEGRAM_BOT_TOKEN=8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+TELEGRAM_BOT_TOKEN=REPLACE_WITH_BOT_TOKEN
 TELEGRAM_ADMIN_IDS=796354588
 
 # Ollama (Local AI)

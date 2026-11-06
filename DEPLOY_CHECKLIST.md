@@ -29,7 +29,7 @@ ssh-copy-id root@143.110.254.40
 Check your `.env` file has correct Telegram credentials:
 
 ```env
-TELEGRAM_BOT_TOKEN=8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+TELEGRAM_BOT_TOKEN=REPLACE_WITH_BOT_TOKEN
 TELEGRAM_ADMIN_IDS=796354588
 ```
 
@@ -123,7 +123,7 @@ scp -r d:/ai-email-checker/* root@143.110.254.40:/opt/ai-email-checker/
 ```bash
 # Create .env
 cat > .env << 'EOF'
-TELEGRAM_BOT_TOKEN=8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+TELEGRAM_BOT_TOKEN=REPLACE_WITH_BOT_TOKEN
 TELEGRAM_ADMIN_IDS=796354588
 OLLAMA_HOST=http://localhost:11434
 OLLAMA_MODEL=mistral

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Automatically configure Telegram bot via API
 
-BOT_TOKEN="8400786399:AAHshCElHqdurEgthZ8m_J6F2muUjllMIT8"
+BOT_TOKEN="${TELEGRAM_BOT_TOKEN:?export TELEGRAM_BOT_TOKEN before running}"
 API_URL="https://api.telegram.org/bot${BOT_TOKEN}"
 
 echo "🤖 Configuring Telegram Bot via API..."

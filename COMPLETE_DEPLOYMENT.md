@@ -2,7 +2,7 @@
 
 ## Droplet: 143.110.254.40
 ## Telegram Bot: @hackingmasterr (ID: 796354588)
-## Bot Token: 8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+## Bot Token: REPLACE_WITH_BOT_TOKEN
 
 ---
 
@@ -162,7 +162,7 @@ EMAILREP_KEY=your_emailrep_key_here
 INTELX_KEY=your_intelx_key_here
 
 # Telegram Bot
-TELEGRAM_BOT_TOKEN=8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+TELEGRAM_BOT_TOKEN=REPLACE_WITH_BOT_TOKEN
 TELEGRAM_ADMIN_IDS=796354588
 
 # Ollama (Local AI)
@@ -921,7 +921,7 @@ Your AI Email Checker system is now running with:
 **Bot Info:**
 - Bot: @hackingmasterr
 - Admin ID: 796354588
-- Token: 8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M
+- Token: REPLACE_WITH_BOT_TOKEN
 
 **Droplet:**
 - IP: 143.110.254.40

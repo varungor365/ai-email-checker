@@ -5,6 +5,7 @@ Fully automated, self-learning, self-optimizing system with real-time reporting
 
 import asyncio
 import logging
+import os
 from typing import Dict, List, Optional
 from datetime import datetime
 from pathlib import Path
@@ -407,7 +408,7 @@ class AutonomousSystem:
 async def main():
     """Example usage"""
     config = {
-        'telegram_bot_token': '8400786399:AAEzC6UZNQa0nmMaXF__4jpHxhBtpPEhl4M',
+        'telegram_bot_token': os.getenv('TELEGRAM_BOT_TOKEN', ''),
         'telegram_admin_ids': [796354588],
         'ollama_host': 'http://localhost:11434',
         'ollama_model': 'mistral',

@@ -84,6 +84,10 @@ tmp/
 temp/
 *.tmp
 
+# Checker output (hit lists, streamed state, reports)
+results/
+*_combos_state.jsonl
+
 # Secrets
 secrets/
 *.key
